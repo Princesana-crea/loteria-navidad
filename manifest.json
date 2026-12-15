@@ -1,0 +1,15 @@
+{
+  "name": "Monedero Lotería de Navidad",
+  "short_name": "Mi Lotería",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f3f4f6",
+  "theme_color": "#b91c1c",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/3790/3790733.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

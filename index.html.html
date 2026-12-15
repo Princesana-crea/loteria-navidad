@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#b91c1c">
+  <title>Mi Monedero Lotería de Navidad</title>
+  <link rel="manifest" href="manifest.json">
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    :root { --rojo: #b91c1c; --rojo-oscuro: #7f1d1d; --dorado: #d97706; --verde: #15803d; --fondo: #f3f4f6; --blanco: #ffffff; --texto: #1f2937; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background-color: var(--fondo); color: var(--texto); padding-bottom: 40px; }
+    header { background: linear-gradient(135deg, var(--rojo), var(--rojo-oscuro)); color: var(--blanco); padding: 20px 16px; text-align: center; }
+    header h1 { font-size: 1.5rem; margin-bottom: 4px; }
+    header p { font-size: 0.85rem; opacity: 0.9; }
+    main { max-width: 600px; margin: 0 auto; padding: 16px; }
+    section { margin-bottom: 20px; }
+    h2 { font-size: 1.05rem; margin-bottom: 10px; color: #374151; }
+
+    .banner-premio {
+      display: none;
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      color: white;
+      padding: 16px;
+      border-radius: 12px;
+      text-align: center;
+      margin-bottom: 16px;
+      box-shadow: 0 4px 12px rgba(22, 163, 74, 0.35);
+      animation: pulso 1.5s infinite;
+    }
+    .banner-premio.visible { display: block; }
+    .banner-premio h3 { font-size: 1.25rem; margin-bottom: 4px; }
+    .banner-premio p { font-size: 0.9rem; opacity: 0.95; }
+    @keyframes pulso {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.02); }
+    }
+
+    .resumen-card { display: flex; justify-content: space-between; background: var(--blanco); padding: 16px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+    .resumen-item { display: flex; flex-direction: column; }
+    .resumen-item span { font-size: 0.85rem; color: #6b7280; }
+    .resumen-item strong { font-size: 1.4rem; margin-top: 2px; }
+    .resumen-item.destacado strong { color: var(--verde); }
+    .form-card { background: var(--blanco); padding: 16px; border-radius: 12px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+    .input-group { display: flex; gap: 8px; margin-bottom: 8px; }
+    .input-group:last-child { margin-bottom: 0; }
+    input[type="text"], input[type="number"] { padding: 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 1rem; width: 100%; }
+    #numero { font-weight: bold; letter-spacing: 2px; text-align: center; flex: 2; }
+    #importe { flex: 1; }
+    button { cursor: pointer; border: none; border-radius: 8px; font-weight: 600; font-size: 0.95rem; }
+    .btn-add { background-color: var(--dorado); color: var(--blanco); padding: 0 18px; }
+    .controles { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .btn-primary { background-color: var(--rojo); color: var(--blanco); padding: 12px 16px; flex: 1; }
+    .auto-check { font-size: 0.85rem; display: flex; align-items: center; gap: 6px; background: var(--blanco); padding: 10px 12px; border-radius: 8px; border: 1px solid #e5e7eb; }
+    .lista-decimos { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+    .decimo-card { background: var(--blanco); padding: 14px 16px; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 1px 3px rgba(0,0,0,0.06); border-left: 5px solid #d1d5db; }
+    .decimo-card.premiado { border-left-color: var(--verde); background-color: #f0fdf4; border: 1px solid #86efac; border-left-width: 6px; }
+    .decimo-numero { font-size: 1.35rem; font-weight: 800; letter-spacing: 2px; }
+    .decimo-meta { font-size: 0.85rem; color: #6b7280; margin-top: 2px; }
+    .decimo-derecha { display: flex; align-items: center; gap: 12px; }
+    .premio-badge { font-weight: bold; font-size: 1rem; color: #6b7280; }
+    .premiado .premio-badge { color: var(--verde); font-size: 1.2rem; }
+    .btn-delete { background: #fee2e2; color: var(--rojo); width: 30px; height: 30px; border-radius: 50%; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🎄 Monedero Lotería</h1>
+    <p id="estado-sorteo">Listo para guardar tus décimos</p>
+  </header>
+
+  <main>
+    <div id="banner-premio" class="banner-premio">
+      <h3>🎉 ¡ENHORABUENA, TE HA TOCADO! 🎉</h3>
+      <p id="banner-texto">Tienes décimos premiados en tu monedero</p>
+    </div>
+
+    <section class="resumen-card">
+      <div class="resumen-item">
+        <span>Total Jugado</span>
+        <strong id="total-jugado">0 €</strong>
+      </div>
+      <div class="resumen-item destacado">
+        <span>Premio Acumulado</span>
+        <strong id="total-premio">0 €</strong>
+      </div>
+    </section>
+
+    <section class="form-card">
+      <h2>Añadir Décimo o Participación</h2>
+      <div class="input-group">
+        <input type="text" id="numero" placeholder="Número (ej. 04521)" maxlength="5" inputmode="numeric">
+        <input type="number" id="importe" placeholder="Importe (€)" value="20" min="0.5" max="5000" step="0.5">
+      </div>
+      <div class="input-group">
+        <input type="text" id="nota" placeholder="Nota (ej. Trabajo, Compartido...)">
+        <button type="button" id="btn-guardar" class="btn-add">Guardar</button>
+      </div>
+    </section>
+
+    <section class="controles">
+      <button type="button" id="btn-comprobar" class="btn-primary">🔄 Comprobar ahora</button>
+      <label class="auto-check">
+        <input type="checkbox" id="auto-refresh">
+        Auto-comprobar (30s)
+      </label>
+    </section>
+
+    <section>
+      <h2>Mis Décimos Guardados (<span id="contador-decimos">0</span>)</h2>
+      <ul id="lista-decimos" class="lista-decimos"></ul>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = 'mis_decimos_navidad_v2';
+    const API_URL = 'https://api.elpais.com/ws/LoteriaNavidadPremiados?n=';
+    let decimos = [];
+    let intervaloAuto = null;
+    let ultimoPremioCelebrado = 0;
+
+    try {
+      const guardado = localStorage.getItem(STORAGE_KEY);
+      if (guardado) decimos = JSON.parse(guardado);
+    } catch (e) {
+      alert('Aviso: Tu navegador tiene bloqueado el almacenamiento local.');
+    }
+
+    function reproducirSonidoCelebracion() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const notas = [
+          { freq: 523.25, inicio: 0.0, duracion: 0.15 },
+          { freq: 659.25, inicio: 0.15, duracion: 0.15 },
+          { freq: 783.99, inicio: 0.30, duracion: 0.15 },
+          { freq: 1046.50, inicio: 0.45, duracion: 0.45 }
+        ];
+
+        notas.forEach(n => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(n.freq, ctx.currentTime + n.inicio);
+
+          gain.gain.setValueAtTime(0.01, ctx.currentTime + n.inicio);
+          gain.gain.exponentialRampToValueAtTime(0.3, ctx.currentTime + n.inicio + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + n.inicio + n.duracion);
+
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + n.inicio);
+          osc.stop(ctx.currentTime + n.inicio + n.duracion);
+        });
+      } catch (e) {}
+    }
+
+    function lanzarConfeti() {
+      if (typeof confetti !== 'function') return;
+      const coloresNavidad = ['#b91c1c', '#eab308', '#16a34a', '#ffffff'];
+
+      confetti({
+        particleCount: 90,
+        spread: 75,
+        origin: { y: 0.6 },
+        colors: coloresNavidad
+      });
+
+      setTimeout(() => {
+        confetti({ particleCount: 60, angle: 60, spread: 55, origin: { x: 0 }, colors: coloresNavidad });
+        confetti({ particleCount: 60, angle: 120, spread: 55, origin: { x: 1 }, colors: coloresNavidad });
+      }, 250);
+    }
+
+    function celebrarPremio(totalPremio) {
+      reproducirSonidoCelebracion();
+      lanzarConfeti();
+      ultimoPremioCelebrado = totalPremio;
+    }
+
+    function guardarEnStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(decimos));
+      } catch (e) {}
+    }
+
+    function renderizar() {
+      const listaEl = document.getElementById('lista-decimos');
+      const bannerEl = document.getElementById('banner-premio');
+      const bannerTextoEl = document.getElementById('banner-texto');
+      listaEl.innerHTML = '';
+      let totalJugado = 0;
+      let totalPremio = 0;
+      let cantidadPremiados = 0;
+
+      decimos.forEach((d, index) => {
+        totalJugado += d.importe;
+        totalPremio += d.premioGanado || 0;
+        if (d.premioGanado > 0) cantidadPremiados++;
+
+        const li = document.createElement('li');
+        li.className = 'decimo-card' + (d.premioGanado > 0 ? ' premiado' : '');
+        const textoPremio = d.premioGanado > 0
+          ? `🎉 +${d.premioGanado.toLocaleString('es-ES')} €`
+          : (d.comprobado ? '0 €' : 'Pendiente');
+
+        li.innerHTML = `
+          <div>
+            <div class="decimo-numero">${d.numero}</div>
+            <div class="decimo-meta">Jugado: ${d.importe} € ${d.nota ? '• ' + d.nota : ''}</div>
+          </div>
+          <div class="decimo-derecha">
+            <span class="premio-badge">${textoPremio}</span>
+            <button type="button" class="btn-delete" onclick="eliminarDecimo(${index})">✕</button>
+          </div>
+        `;
+        listaEl.appendChild(li);
+      });
+
+      document.getElementById('total-jugado').textContent = totalJugado.toLocaleString('es-ES') + ' €';
+      document.getElementById('total-premio').textContent = totalPremio.toLocaleString('es-ES') + ' €';
+      document.getElementById('contador-decimos').textContent = decimos.length;
+
+      if (totalPremio > 0) {
+        bannerEl.classList.add('visible');
+        bannerTextoEl.textContent = `Acumulas ${totalPremio.toLocaleString('es-ES')} € en ${cantidadPremiados} ${cantidadPremiados === 1 ? 'décimo' : 'décimos'}`;
+      } else {
+        bannerEl.classList.remove('visible');
+      }
+
+      return totalPremio;
+    }
+
+    document.getElementById('btn-guardar').addEventListener('click', function() {
+      const inputNum = document.getElementById('numero');
+      const inputImp = document.getElementById('importe');
+      const inputNota = document.getElementById('nota');
+
+      const rawNumero = inputNum.value.trim();
+      const importe = parseFloat(inputImp.value);
+      const nota = inputNota.value.trim();
+
+      if (!/^\d{1,5}$/.test(rawNumero)) {
+        alert('Escribe un número válido de 1 a 5 cifras.');
+        return;
+      }
+
+      decimos.push({
+        numero: rawNumero.padStart(5, '0'),
+        importe: isNaN(importe) ? 20 : importe,
+        nota: nota,
+        premioGanado: 0,
+        comprobado: false
+      });
+
+      guardarEnStorage();
+      renderizar();
+
+      inputNum.value = '';
+      inputImp.value = '20';
+      inputNota.value = '';
+      comprobarTodos(false);
+    });
+
+    window.eliminarDecimo = function(index) {
+      if (confirm('¿Eliminar el décimo ' + decimos[index].numero + '?')) {
+        decimos.splice(index, 1);
+        guardarEnStorage();
+        const nuevoTotal = renderizar();
+        if (nuevoTotal === 0) ultimoPremioCelebrado = 0;
+      }
+    };
+
+    async function comprobarTodos(forzarCelebracion = false) {
+      const estadoEl = document.getElementById('estado-sorteo');
+      const btnComprobar = document.getElementById('btn-comprobar');
+      if (decimos.length === 0) {
+        estadoEl.textContent = 'Añade tus décimos para empezar';
+        return;
+      }
+
+      btnComprobar.disabled = true;
+      btnComprobar.textContent = '⏳ Comprobando...';
+
+      try {
+        const unicos = [...new Set(decimos.map(d => d.numero))];
+        const resultados = {};
+
+        for (const num of unicos) {
+          const res = await fetch(API_URL + parseInt(num, 10));
+          const text = await res.text();
+          resultados[num] = JSON.parse(text.replace(/^busqueda=/, ''));
+        }
+
+        let statusSorteo = 0;
+        decimos = decimos.map(d => {
+          const data = resultados[d.numero];
+          if (data && data.error === 0) {
+            statusSorteo = data.status;
+            return { ...d, premioGanado: (data.premio / 20) * d.importe, comprobado: true };
+          }
+          return d;
+        });
+
+        guardarEnStorage();
+        const totalPremioActual = renderizar();
+
+        if (totalPremioActual > 0 && (totalPremioActual > ultimoPremioCelebrado || forzarCelebracion)) {
+          celebrarPremio(totalPremioActual);
+        }
+
+        const ahora = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const textos = { 0: 'El sorteo aún no ha comenzado', 1: '🔴 Sorteo en directo', 2: '🟡 Lista provisional', 3: '🟢 Lista oficial definitiva' };
+        estadoEl.textContent = (textos[statusSorteo] || 'Conectado') + ' • ' + ahora;
+      } catch (err) {
+        estadoEl.textContent = '⚠️ Décimos guardados (sin conexión con la API aún)';
+      } finally {
+        btnComprobar.disabled = false;
+        btnComprobar.textContent = '🔄 Comprobar ahora';
+      }
+    }
+
+    document.getElementById('btn-comprobar').addEventListener('click', () => comprobarTodos(true));
+
+    document.getElementById('auto-refresh').addEventListener('change', function(e) {
+      if (e.target.checked) {
+        comprobarTodos(false);
+        intervaloAuto = setInterval(() => comprobarTodos(false), 30000);
+      } else {
+        clearInterval(intervaloAuto);
+      }
+    });
+
+    const premioInicial = renderizar();
+    ultimoPremioCelebrado = premioInicial;
+    comprobarTodos(false);
+  </script>
+</body>
+</html>
